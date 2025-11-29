@@ -132,7 +132,38 @@ class RecipePreprocessor:
         return chunks
     
     def load_recipe_nlg(self, file_path: str) -> List[Dict[str, Any]]:
-        """Load RecipeNLG dataset."""
+        """Load RecipeNLG dataset (JSONL or CSV format)."""
+        # Try CSV first (common format)
+        if file_path.endswith('.csv'):
+            try:
+                df = pd.read_csv(file_path)
+                recipes = []
+                for _, row in df.iterrows():
+                    # Handle RecipeNLG CSV format: title, ingredients, directions
+                    recipe = {
+                        'id': str(row.get('Unnamed: 0', row.get('id', ''))),
+                        'title': row.get('title', ''),
+                        'ingredients': row.get('ingredients', ''),
+                        'instructions': row.get('directions', row.get('instructions', '')),
+                        'source': row.get('source', 'RecipeNLG')
+                    }
+                    # Parse JSON strings if needed
+                    if isinstance(recipe['ingredients'], str) and recipe['ingredients'].startswith('['):
+                        try:
+                            recipe['ingredients'] = json.loads(recipe['ingredients'])
+                        except:
+                            pass
+                    if isinstance(recipe['instructions'], str) and recipe['instructions'].startswith('['):
+                        try:
+                            recipe['instructions'] = json.loads(recipe['instructions'])
+                        except:
+                            pass
+                    recipes.append(recipe)
+                return recipes
+            except Exception as e:
+                print(f"Error loading as CSV, trying JSONL: {e}")
+        
+        # Try JSONL format
         recipes = []
         with open(file_path, 'r', encoding='utf-8') as f:
             for line in f:
@@ -145,15 +176,27 @@ class RecipePreprocessor:
     
     def load_food_com(self, file_path: str) -> List[Dict[str, Any]]:
         """Load Food.com dataset (CSV format)."""
-        df = pd.read_csv(file_path)
-        recipes = []
+        # Try different encodings
+        encodings = ['utf-8', 'latin-1', 'iso-8859-1', 'cp1252']
+        df = None
+        for encoding in encodings:
+            try:
+                df = pd.read_csv(file_path, encoding=encoding)
+                break
+            except UnicodeDecodeError:
+                continue
         
-        for _, row in df.iterrows():
+        if df is None:
+            raise ValueError(f"Could not read {file_path} with any encoding")
+        
+        recipes = []
+        for idx, row in df.iterrows():
+            # Handle different column name variations
             recipe = {
-                'id': str(row.get('id', '')),
-                'title': row.get('name', ''),
-                'ingredients': row.get('ingredients', ''),
-                'instructions': row.get('steps', ''),
+                'id': str(row.get('id', idx)),
+                'title': row.get('name', row.get('title', '')),
+                'ingredients': row.get('ingredients', row.get('ingredient', '')),
+                'instructions': row.get('steps', row.get('instructions', row.get('process', row.get('directions', '')))),
                 'source': 'Food.com'
             }
             recipes.append(recipe)
@@ -183,12 +226,18 @@ class RecipePreprocessor:
         
         # Detect dataset type
         if dataset_type == 'auto':
-            if 'recipe' in input_path.lower() and 'nlg' in input_path.lower():
+            filename_lower = input_path.lower()
+            if 'recipe' in filename_lower and 'nlg' in filename_lower:
                 dataset_type = 'recipe_nlg'
-            elif 'food.com' in input_path.lower() or 'food' in input_path.lower():
+            elif 'allrecipes' in filename_lower or 'all_recipes' in filename_lower:
+                dataset_type = 'food_com'  # AllRecipes uses similar format
+            elif 'food.com' in filename_lower or 'food_com' in filename_lower:
                 dataset_type = 'food_com'
-            elif 'epicurious' in input_path.lower():
+            elif 'epicurious' in filename_lower:
                 dataset_type = 'epicurious'
+            elif filename_lower.endswith('.csv'):
+                # Default to RecipeNLG for CSV files if we can't determine
+                dataset_type = 'recipe_nlg'
             else:
                 dataset_type = 'recipe_nlg'  # Default
         
