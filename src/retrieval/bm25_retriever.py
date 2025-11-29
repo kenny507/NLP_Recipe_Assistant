@@ -22,8 +22,19 @@ class BM25Retriever:
             self._build_index()
     
     def _tokenize(self, text: str) -> List[str]:
-        """Simple tokenization."""
-        return text.lower().split()
+        """Tokenize text, handling common variations."""
+        # Convert to lowercase and split
+        tokens = text.lower().split()
+        
+        # Basic normalization: remove common punctuation
+        normalized = []
+        for token in tokens:
+            # Remove trailing punctuation but keep the word
+            token = token.strip('.,!?;:()[]{}"\'')
+            if token:
+                normalized.append(token)
+        
+        return normalized
     
     def _build_index(self):
         """Build BM25 index from chunks."""
@@ -32,25 +43,54 @@ class BM25Retriever:
         self.bm25 = BM25Okapi(self.tokenized_chunks)
         print(f"BM25 index built with {len(self.chunks)} chunks")
     
+    def _expand_query(self, query: str) -> List[str]:
+        """Expand query with common variations (singular/plural)."""
+        tokens = self._tokenize(query)
+        expanded = []
+        
+        for token in tokens:
+            expanded.append(token)
+            # Add singular/plural variations
+            if token.endswith('s') and len(token) > 3:
+                # Try singular form
+                singular = token[:-1]
+                expanded.append(singular)
+            elif not token.endswith('s') and len(token) > 2:
+                # Try plural form
+                plural = token + 's'
+                expanded.append(plural)
+        
+        return expanded
+    
     def retrieve(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
         """Retrieve top-k chunks for a query."""
         if not self.bm25:
             raise ValueError("Index not built. Load chunks first.")
         
+        # Expand query to handle singular/plural variations
+        expanded_query = self._expand_query(query)
         tokenized_query = self._tokenize(query)
+        
+        # Try original query first
         scores = self.bm25.get_scores(tokenized_query)
         
-        # Get top-k indices
+        # If no good matches, try expanded query
+        if max(scores) == 0 and len(expanded_query) > len(tokenized_query):
+            expanded_tokens = list(set(expanded_query))  # Remove duplicates
+            scores = self.bm25.get_scores(expanded_tokens)
+        
+        # Get top-k indices (even if scores are low/zero)
         top_indices = np.argsort(scores)[::-1][:top_k]
         
         # Return chunks with scores
+        # Note: We return top-k even with low scores to give LLM context
+        # The LLM can still work with partially relevant recipes
         results = []
         for idx in top_indices:
-            if scores[idx] > 0:  # Only return chunks with positive scores
-                results.append({
-                    'chunk': self.chunks[idx],
-                    'score': float(scores[idx])
-                })
+            results.append({
+                'chunk': self.chunks[idx],
+                'score': float(scores[idx])
+            })
         
         return results
     

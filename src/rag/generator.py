@@ -42,7 +42,7 @@ class RecipeGenerator:
         """Create prompt for the LLM."""
         prompt = f"""You are a helpful cooking assistant. Answer the user's question based ONLY on the following recipe information from the provided dataset.
 
-IMPORTANT: You must ONLY use information from the recipes provided below. Do not use any information from your training data or general knowledge. If the provided recipes don't contain enough information to answer the question, say so.
+IMPORTANT: You must ONLY use information from the recipes provided below. Do not use any information from your training data or general knowledge.
 
 Available Recipes:
 {context}
@@ -54,7 +54,8 @@ Please provide a helpful answer that:
 2. References specific recipes from the provided context (e.g., "Recipe 1", "Recipe 2")
 3. Lists relevant ingredients and steps ONLY from the provided recipes
 4. Is clear, concise, and user-friendly
-5. If the provided recipes don't fully answer the question, acknowledge this limitation
+5. If the recipes contain ingredients similar to what the user asked for (e.g., "egg" vs "eggs", "tomato" vs "tomatoes"), use those recipes
+6. If the provided recipes don't fully answer the question, try to provide partial information from what is available, or suggest similar recipes that might help
 
 Answer:"""
         return prompt
