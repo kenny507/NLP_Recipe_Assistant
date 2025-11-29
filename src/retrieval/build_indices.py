@@ -2,11 +2,18 @@
 Build retrieval indices from processed chunks.
 """
 
+import sys
+from pathlib import Path
+
+# Add project root to path
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
+
 import json
 import yaml
 from pathlib import Path
 from src.retrieval.bm25_retriever import BM25Retriever
-from src.retrieval.embedding_retriever import EmbeddingRetriever
+from src.retrieval.embedding_retriever_improved import EmbeddingRetrieverImproved
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -48,9 +55,15 @@ def main():
     print("Building embedding index...")
     print("="*50)
     print("This will take a while and use OpenAI API credits...")
-    embedding_retriever = EmbeddingRetriever(
+    print("Progress will be saved periodically - you can resume if interrupted.")
+    
+    # Use improved retriever with progress saving
+    progress_file = index_dir / "embedding_progress.json"
+    embedding_retriever = EmbeddingRetrieverImproved(
         chunks,
-        embedding_model=config['openai']['embedding_model']
+        embedding_model=config['openai']['embedding_model'],
+        batch_size=100,  # Process 100 chunks at a time
+        progress_file=str(progress_file)
     )
     embedding_path = index_dir / "embedding_retriever.pkl"
     embedding_retriever.save(str(embedding_path))
