@@ -83,7 +83,8 @@ class RecipePreprocessor:
             'text': recipe_info['full_text'],
             'ingredients': recipe_info['ingredients_text'],
             'instructions': recipe_info['instructions_text'],
-            'chunk_type': 'full_recipe'
+            'chunk_type': 'full_recipe',
+            'source': recipe_info.get('source', 'unknown')
         }
         chunks.append(chunk)
         
@@ -107,7 +108,8 @@ class RecipePreprocessor:
                         'text': chunk_text,
                         'ingredients': recipe_info['ingredients_text'],
                         'instructions': ' '.join(current_chunk),
-                        'chunk_type': 'instruction_segment'
+                        'chunk_type': 'instruction_segment',
+                        'source': recipe_info.get('source', 'unknown')
                     })
                     current_chunk = []
                     current_length = len(recipe_info['title']) + len(recipe_info['ingredients_text'])
@@ -126,7 +128,8 @@ class RecipePreprocessor:
                     'text': chunk_text,
                     'ingredients': recipe_info['ingredients_text'],
                     'instructions': ' '.join(current_chunk),
-                    'chunk_type': 'instruction_segment'
+                    'chunk_type': 'instruction_segment',
+                    'source': recipe_info.get('source', 'unknown')
                 })
         
         return chunks

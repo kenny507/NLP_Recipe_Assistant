@@ -111,6 +111,7 @@ class EmbeddingRetriever:
     
     def load(self, file_path: str):
         """Load embedding retriever from disk."""
+        print("  Loading metadata...")
         # Load metadata
         with open(file_path, 'rb') as f:
             metadata = pickle.load(f)
@@ -118,15 +119,19 @@ class EmbeddingRetriever:
         self.embedding_model = metadata['embedding_model']
         
         # Load chunks
+        print("  Loading chunks...")
         chunks_file = file_path.replace('.pkl', '_chunks.json')
         with open(chunks_file, 'r', encoding='utf-8') as f:
             self.chunks = json.load(f)
         
         # Load FAISS index
+        print("  Loading FAISS index...")
         index_file = file_path.replace('.pkl', '.faiss')
         self.index = faiss.read_index(index_file)
         
         # Load embeddings
+        print("  Loading embeddings array...")
         embeddings_file = file_path.replace('.pkl', '_embeddings.npy')
         self.embeddings = np.load(embeddings_file)
+        print("  Done!")
 

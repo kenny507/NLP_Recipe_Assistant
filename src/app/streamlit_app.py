@@ -99,7 +99,9 @@ def main():
                     if result['sources']:
                         st.markdown("### Sources:")
                         for i, source in enumerate(result['sources'], 1):
-                            with st.expander(f"{i}. {source['title']} (Score: {source['score']:.3f})"):
+                            source_name = source.get('source', 'Unknown')
+                            with st.expander(f"{i}. {source['title']} (Source: {source_name}, Score: {source['score']:.3f})"):
+                                st.markdown(f"**Dataset:** {source_name}")
                                 st.markdown(f"**Ingredients:** {source['ingredients']}")
                     
                     # Display metadata

@@ -7,7 +7,10 @@ import json
 from pathlib import Path
 from typing import Dict, Any, Optional
 from src.retrieval.bm25_retriever import BM25Retriever
-from src.retrieval.embedding_retriever import EmbeddingRetriever
+try:
+    from src.retrieval.embedding_retriever_improved import EmbeddingRetrieverImproved as EmbeddingRetriever
+except ImportError:
+    from src.retrieval.embedding_retriever import EmbeddingRetriever
 from src.retrieval.hybrid_retriever import HybridRetriever
 from src.rag.generator import RecipeGenerator
 from dotenv import load_dotenv
@@ -50,20 +53,9 @@ class RecipeRAGPipeline:
         """Load retrieval indices."""
         index_dir = Path(self.config['data']['index_dir'])
         
-        # Load chunks
-        processed_dir = Path(self.config['data']['processed_dir'])
-        chunks_file = processed_dir / "all_chunks.json"
-        
-        if not chunks_file.exists():
-            raise FileNotFoundError(
-                f"Chunks file not found: {chunks_file}. "
-                "Please run preprocessing first."
-            )
-        
-        with open(chunks_file, 'r', encoding='utf-8') as f:
-            chunks = json.load(f)
-        
         # Load retrievers based on method
+        # Note: Each retriever loads its own chunks from the saved index files
+        # This is much faster than loading the full dataset
         if self.retrieval_method in ["bm25", "hybrid"]:
             bm25_path = index_dir / "bm25_retriever.pkl"
             if not bm25_path.exists():
@@ -71,8 +63,10 @@ class RecipeRAGPipeline:
                     f"BM25 index not found: {bm25_path}. "
                     "Please run build_indices.py first."
                 )
+            print("Loading BM25 index...")
             self.bm25_retriever = BM25Retriever()
             self.bm25_retriever.load(str(bm25_path))
+            print(f"BM25 loaded: {len(self.bm25_retriever.chunks)} chunks")
         
         if self.retrieval_method in ["embedding", "hybrid"]:
             embedding_path = index_dir / "embedding_retriever.pkl"
@@ -81,8 +75,10 @@ class RecipeRAGPipeline:
                     f"Embedding index not found: {embedding_path}. "
                     "Please run build_indices.py first."
                 )
+            print("Loading embedding index (this may take a moment)...")
             self.embedding_retriever = EmbeddingRetriever()
             self.embedding_retriever.load(str(embedding_path))
+            print(f"Embedding loaded: {len(self.embedding_retriever.chunks)} chunks")
         
         # Initialize retriever
         if self.retrieval_method == "bm25":
@@ -148,6 +144,7 @@ class RecipeRAGPipeline:
             output.append("=" * 50 + "\n")
             for i, source in enumerate(result['sources'], 1):
                 output.append(f"{i}. {source['title']}")
+                output.append(f"   Source: {source.get('source', 'Unknown')}")
                 output.append(f"   Ingredients: {source['ingredients'][:100]}...")
                 output.append(f"   Relevance Score: {source['score']:.3f}\n")
         

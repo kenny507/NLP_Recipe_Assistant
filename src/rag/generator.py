@@ -94,6 +94,7 @@ Answer:"""
                 {
                     'title': chunk['chunk']['title'],
                     'ingredients': chunk['chunk']['ingredients'],
+                    'source': chunk['chunk'].get('source', 'Unknown'),
                     'score': chunk['score']
                 }
                 for chunk in retrieved_chunks

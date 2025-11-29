@@ -71,6 +71,7 @@ class BM25Retriever:
     
     def load(self, file_path: str):
         """Load BM25 retriever from disk."""
+        print("  Loading chunks and tokenized data...")
         with open(file_path, 'rb') as f:
             save_data = pickle.load(f)
         
@@ -78,7 +79,9 @@ class BM25Retriever:
         self.tokenized_chunks = save_data['tokenized_chunks']
         
         # Load BM25
+        print("  Loading BM25 index...")
         bm25_file = file_path.replace('.pkl', '_bm25.pkl')
         with open(bm25_file, 'rb') as f:
             self.bm25 = pickle.load(f)
+        print("  Done!")
 
