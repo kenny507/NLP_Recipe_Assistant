@@ -1,0 +1,33 @@
+# Configuration file for Recipe Assistant
+
+# OpenAI API Settings
+openai:
+  model: "gpt-4o-mini"
+  embedding_model: "text-embedding-ada-002"
+  temperature: 0.3
+  max_tokens: 1000
+
+# Retrieval Settings
+retrieval:
+  top_k: 5
+  bm25_weight: 0.4
+  embedding_weight: 0.6
+  chunk_size: 500
+  chunk_overlap: 50
+
+# Data Settings
+data:
+  datasets:
+    - "RecipeNLG"
+    - "Food.com"
+    - "Epicurious"
+  data_dir: "data"
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  index_dir: "data/indices"
+
+# Evaluation Settings
+evaluation:
+  test_queries_file: "data/test_queries.json"
+  metrics: ["mrr", "recall@k"]
+
