@@ -34,14 +34,24 @@ wheels/
 *.swo
 *~
 
-# Data files
+# Data files - exclude all data directories
 data/raw/
 data/processed/
+data/indices/
 *.csv
+
+# Large data files (but keep small config JSON files)
 *.json
+!config.yaml
+!package.json
+
+# Index and model files (large binary files)
 *.pkl
 *.faiss
 *.index
+*.npy
+*.h5
+*.hdf5
 
 # Logs
 *.log
