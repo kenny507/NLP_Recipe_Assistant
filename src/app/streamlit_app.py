@@ -12,6 +12,8 @@ sys.path.insert(0, str(project_root))
 import streamlit as st
 from src.rag.pipeline import RecipeRAGPipeline
 import yaml
+import base64
+import os
 
 
 @st.cache_resource
@@ -26,48 +28,82 @@ def main():
         page_title="Recipe Assistant",
         page_icon="🍳",
         layout="wide",
-        initial_sidebar_state="expanded"
+        initial_sidebar_state="collapsed"
     )
     
-    # Custom CSS for beautiful styling
-    st.markdown("""
+    # Load background image if available (supports .jpg, .jpeg, .png)
+    background_image_css = ""
+    image_extensions = [".jpg", ".jpeg", ".png"]
+    background_image_path = None
+    
+    # Try to find image with any supported extension
+    for ext in image_extensions:
+        potential_path = project_root / "assets" / f"header_background{ext}"
+        if potential_path.exists():
+            background_image_path = potential_path
+            break
+    
+    if background_image_path and background_image_path.exists():
+        # Determine MIME type based on extension
+        ext = background_image_path.suffix.lower()
+        if ext in [".jpg", ".jpeg"]:
+            mime_type = "image/jpeg"
+        elif ext == ".png":
+            mime_type = "image/png"
+        else:
+            mime_type = "image/jpeg"  # default
+        
+        with open(background_image_path, "rb") as img_file:
+            img_data = base64.b64encode(img_file.read()).decode()
+            background_image_css = f"""background-image: linear-gradient(135deg, rgba(102, 126, 234, 0.7) 0%, rgba(118, 75, 162, 0.7) 100%),
+                              url('data:{mime_type};base64,{img_data}');"""
+    else:
+        # Fallback to gradient if image not found
+        background_image_css = "background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"
+    
+    # Custom CSS for beautiful styling - use .format() to avoid f-string issues
+    css_template = """
     <style>
     /* Main styling */
-    .main-header {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    .main-header {{
+        {background_image_css}
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
         padding: 2rem;
         border-radius: 15px;
         text-align: center;
         color: white;
         margin-bottom: 2rem;
         box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-    }
-    .main-header h1 {
+        position: relative;
+    }}
+    .main-header h1 {{
         font-size: 3.5rem;
         margin: 0;
         text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
-    }
-    .main-header p {
+    }}
+    .main-header p {{
         font-size: 1.3rem;
         margin-top: 0.5rem;
         opacity: 0.95;
-    }
+    }}
     
     /* Query input styling */
-    .stTextInput>div>div>input {
+    .stTextInput>div>div>input {{
         background-color: #f8f9fa;
         border: 2px solid #e9ecef;
         border-radius: 10px;
         padding: 0.75rem;
         font-size: 1.1rem;
-    }
-    .stTextInput>div>div>input:focus {
+    }}
+    .stTextInput>div>div>input:focus {{
         border-color: #667eea;
         box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-    }
+    }}
     
     /* Button styling */
-    .stButton>button {
+    .stButton>button {{
         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
         color: white;
         font-weight: bold;
@@ -77,24 +113,24 @@ def main():
         font-size: 1.1rem;
         transition: all 0.3s;
         box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
-    }
-    .stButton>button:hover {
+    }}
+    .stButton>button:hover {{
         transform: translateY(-2px);
         box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
-    }
+    }}
     
     /* Answer card */
-    .answer-card {
+    .answer-card {{
         background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
         padding: 2rem;
         border-radius: 15px;
         margin: 1.5rem 0;
         box-shadow: 0 5px 20px rgba(0,0,0,0.1);
         border-left: 5px solid #667eea;
-    }
+    }}
     
     /* Source card */
-    .source-card {
+    .source-card {{
         background: white;
         padding: 1.5rem;
         border-radius: 12px;
@@ -102,63 +138,119 @@ def main():
         box-shadow: 0 3px 10px rgba(0,0,0,0.08);
         border: 1px solid #e9ecef;
         transition: all 0.3s;
-    }
-    .source-card:hover {
+    }}
+    .source-card:hover {{
         box-shadow: 0 5px 15px rgba(0,0,0,0.15);
         transform: translateY(-2px);
-    }
+    }}
     
     /* Divider styling */
-    hr {
+    hr {{
         border: none;
         border-top: 2px solid #e9ecef;
         margin: 1.5rem 0;
-    }
+    }}
     
     /* Badge styling */
-    .badge {
+    .badge {{
         display: inline-block;
         padding: 0.4rem 1rem;
         border-radius: 20px;
         font-size: 0.9rem;
         font-weight: 600;
         margin: 0.25rem;
-    }
-    .badge-source {
+    }}
+    .badge-source {{
         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
         color: white;
-    }
-    .badge-score {
+    }}
+    .badge-score {{
         background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
         color: white;
-    }
+    }}
     
     /* Example query section */
-    div[data-testid="stContainer"]:has(> div > div > h4) {
+    div[data-testid="stContainer"]:has(> div > div > h4) {{
         background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
         padding: 1.25rem;
         border-radius: 10px;
         margin: 0.75rem 0;
         border: 1px solid #e9ecef;
         box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-    }
+    }}
     
-    div[data-testid="stContainer"]:has(> div > div > h4):hover {
+    div[data-testid="stContainer"]:has(> div > div > h4):hover {{
         border-color: #667eea;
         box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
-    }
+    }}
+    
+    /* Search button styling */
+    div[data-testid="stForm"] button[type="submit"] {{
+        background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+        color: white;
+        border: none;
+        border-radius: 12px;
+        padding: 0.75rem 2rem;
+        font-size: 1.1rem;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 15px rgba(73, 80, 87, 0.2);
+        width: 100%;
+    }}
+    
+    div[data-testid="stForm"] button[type="submit"]:hover {{
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(73, 80, 87, 0.3);
+        background: linear-gradient(135deg, #495057 0%, #6c757d 100%);
+    }}
+    
+    div[data-testid="stForm"] button[type="submit"]:active {{
+        transform: translateY(0);
+        box-shadow: 0 2px 10px rgba(73, 80, 87, 0.2);
+    }}
     
     /* Sidebar styling */
-    .sidebar .sidebar-content {
+    .sidebar .sidebar-content {{
         background: linear-gradient(180deg, #f8f9fa 0%, #e9ecef 100%);
-    }
+    }}
     
-    /* Hide Streamlit branding */
-    #MainMenu {visibility: hidden;}
-    footer {visibility: hidden;}
-    header {visibility: hidden;}
+    /* Sidebar toggle button styling */
+    button[title="Close sidebar"] {{
+        background-color: #667eea !important;
+        color: white !important;
+    }}
+    
+    button[title="Close sidebar"]:hover {{
+        background-color: #764ba2 !important;
+    }}
+    
+    /* Hide Streamlit branding but keep sidebar toggle visible */
+    #MainMenu {{visibility: hidden;}}
+    footer {{visibility: hidden;}}
+    /* Show header to keep sidebar toggle button visible */
+    header {{visibility: visible !important;}}
+    
+    /* Style the sidebar toggle button - make it more visible */
+    button[kind="header"],
+    button[data-testid="baseButton-header"],
+    [data-testid="stHeader"] button {{
+        background-color: #667eea !important;
+        color: white !important;
+        border-radius: 8px !important;
+        padding: 0.5rem !important;
+        margin: 0.5rem !important;
+    }}
+    
+    /* Ensure the sidebar toggle is visible */
+    [data-testid="stHeader"] {{
+        visibility: visible !important;
+        display: block !important;
+    }}
     </style>
-    """, unsafe_allow_html=True)
+    """
+    
+    css_content = css_template.format(background_image_css=background_image_css)
+    st.markdown(css_content, unsafe_allow_html=True)
     
     # Header Section
     st.markdown("""
@@ -174,7 +266,7 @@ def main():
     
     # Sidebar
     with st.sidebar:
-        st.markdown("## ⚙️ Configuration")
+        st.markdown("### ⚙️ Configuration")
         st.markdown("---")
         
         retrieval_method = st.selectbox(
@@ -197,11 +289,11 @@ def main():
         st.markdown("""
         This assistant uses **RAG** to answer your cooking questions:
         
-        1. 🔍 **Retrieves** relevant recipes
-        2. 📝 **Augments** with context
-        3. ✨ **Generates** accurate answers
+        1. 🔍 **Retrieves** relevant recipes from multiple sources
+        2. 📝 **Augments** prompts with retrieved recipe context
+        3. ✨ **Generates** accurate and grounded responses
         
-        All answers come **only** from your dataset!
+        All answers come **only** from our datasets!
         """)
         
         st.markdown("---")
@@ -298,28 +390,46 @@ def main():
     
     # Query Input Section
     st.markdown("### 🔍 Ask Your Question")
-    # Get current query from session state
-    current_query = st.session_state.get('query', '')
-    query = st.text_input(
-        "Enter your cooking question",
-        value=current_query,
-        placeholder="e.g., What can I cook with eggs and tomatoes?",
-        label_visibility="collapsed"
-    )
     
-    # Update session state if query changed
-    if query != current_query:
-        st.session_state.query = query
-    
-    search_col1, search_col2, search_col3 = st.columns([1, 2, 1])
-    with search_col2:
-        search_clicked = st.button("Search Recipes", type="primary", use_container_width=True)
-        if search_clicked:
-            st.session_state.auto_search = False  # Reset auto_search when manually clicking
+    # Use a form to allow Enter key submission
+    with st.form(key="search_form", clear_on_submit=False):
+        # Get current query from session state
+        current_query = st.session_state.get('query', '')
+        query = st.text_input(
+            "Enter your cooking question",
+            value=current_query,
+            placeholder="e.g., What can I cook with eggs and tomatoes?",
+            label_visibility="collapsed"
+        )
+        
+        # Center the search button with better spacing
+        st.markdown("<br>", unsafe_allow_html=True)  # Add some spacing
+        search_col1, search_col2, search_col3 = st.columns([1, 2, 1])
+        with search_col2:
+            search_submitted = st.form_submit_button(
+                "🔍 Search Recipes", 
+                type="primary", 
+                use_container_width=True
+            )
+        
+        # Update session state if query changed
+        if query != current_query:
+            st.session_state.query = query
+        
+        # If form is submitted (either button click or Enter key), trigger search
+        if search_submitted:
+            st.session_state.query = query  # Ensure latest query is saved
+            st.session_state.auto_search = False  # Reset auto_search when manually submitting
+            st.session_state.form_submitted = True  # Flag to trigger search
     
     # Process Query
     auto_search = st.session_state.get('auto_search', False)
-    should_search = search_clicked or (query and auto_search and pipeline_loaded)
+    form_submitted = st.session_state.get('form_submitted', False)
+    should_search = form_submitted or (query and auto_search and pipeline_loaded)
+    
+    # Reset form_submitted flag after processing
+    if form_submitted:
+        st.session_state.form_submitted = False
     
     if should_search and query and pipeline_loaded:
         # Reset auto_search after processing
@@ -407,7 +517,7 @@ def main():
     st.markdown("""
     <div style='text-align: center; color: #666; padding: 2rem;'>
         <p style='font-size: 1.1rem; margin-bottom: 0.5rem;'>
-            <strong>Built with ❤️ using RAG (Retrieval-Augmented Generation)</strong>
+            <strong>💬 Ask any sort of recipe questions you like!</strong>
         </p>
         <p style='font-size: 0.9rem;'>
             All recipes are from your uploaded dataset • Sources are provided for verification

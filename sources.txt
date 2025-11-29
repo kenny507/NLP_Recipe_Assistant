@@ -1,0 +1,3 @@
+Header Background Image: https://www.eatingwell.com/article/291139/the-top-10-healthiest-foods-for-kids/
+Source 1 Dataset (RecipeNLG): https://www.kaggle.com/datasets/paultimothymooney/recipenlg/data
+Source 2 Dataset (AllRecipes): https://www.kaggle.com/datasets/nguyentuongquang/all-recipes
