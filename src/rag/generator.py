@@ -40,7 +40,9 @@ class RecipeGenerator:
     
     def _create_prompt(self, query: str, context: str) -> str:
         """Create prompt for the LLM."""
-        prompt = f"""You are a helpful cooking assistant. Answer the user's question based on the following recipe information.
+        prompt = f"""You are a helpful cooking assistant. Answer the user's question based ONLY on the following recipe information from the provided dataset.
+
+IMPORTANT: You must ONLY use information from the recipes provided below. Do not use any information from your training data or general knowledge. If the provided recipes don't contain enough information to answer the question, say so.
 
 Available Recipes:
 {context}
@@ -48,11 +50,11 @@ Available Recipes:
 User Question: {query}
 
 Please provide a helpful answer that:
-1. Directly addresses the user's question
-2. References specific recipes from the provided context
-3. Lists relevant ingredients and steps when appropriate
+1. Directly addresses the user's question using ONLY the recipes provided above
+2. References specific recipes from the provided context (e.g., "Recipe 1", "Recipe 2")
+3. Lists relevant ingredients and steps ONLY from the provided recipes
 4. Is clear, concise, and user-friendly
-5. Includes citations to the recipes you reference (e.g., "Recipe 1", "Recipe 2")
+5. If the provided recipes don't fully answer the question, acknowledge this limitation
 
 Answer:"""
         return prompt
@@ -80,7 +82,7 @@ Answer:"""
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {"role": "system", "content": "You are a helpful cooking assistant that provides accurate recipe information based on verified sources."},
+                    {"role": "system", "content": "You are a helpful cooking assistant that provides accurate recipe information based ONLY on the verified sources provided in the user's message. Do not use any information from your training data - only use the recipes explicitly provided."},
                     {"role": "user", "content": prompt}
                 ],
                 temperature=self.temperature,
