@@ -6,6 +6,7 @@ Handles cleaning, normalization, and chunking of recipe data.
 import json
 import re
 import os
+import ast
 from typing import List, Dict, Any
 from pathlib import Path
 import pandas as pd
@@ -148,7 +149,7 @@ class RecipePreprocessor:
                         'title': row.get('title', ''),
                         'ingredients': row.get('ingredients', ''),
                         'instructions': row.get('directions', row.get('instructions', '')),
-                        'source': row.get('source', 'RecipeNLG')
+                        'source': 'RecipeNLG'  # Always set to RecipeNLG for RecipeNLG datasets
                     }
                     # Parse JSON strings if needed
                     if isinstance(recipe['ingredients'], str) and recipe['ingredients'].startswith('['):
@@ -172,10 +173,40 @@ class RecipePreprocessor:
             for line in f:
                 try:
                     recipe = json.loads(line)
+                    # Always set source to RecipeNLG for RecipeNLG datasets
+                    recipe['source'] = 'RecipeNLG'
                     recipes.append(recipe)
                 except json.JSONDecodeError:
                     continue
         return recipes
+    
+    def _parse_list_field(self, value: Any) -> Any:
+        """Parse a field that might be a string representation of a list."""
+        if value is None or value == '':
+            return []
+        
+        # If already a list, return as-is
+        if isinstance(value, list):
+            return value
+        
+        # If it's a string, try to parse it as a list
+        if isinstance(value, str):
+            value = value.strip()
+            # Check if it looks like a list/dict string representation
+            if (value.startswith('[') and value.endswith(']')) or \
+               (value.startswith('{') and value.endswith('}')):
+                try:
+                    parsed = ast.literal_eval(value)
+                    if isinstance(parsed, list):
+                        return parsed
+                    elif isinstance(parsed, set):
+                        return list(parsed)
+                except (ValueError, SyntaxError):
+                    pass
+            # If not a list string, split by comma (for simple comma-separated values)
+            return [item.strip() for item in value.split(',') if item.strip()]
+        
+        return value
     
     def load_food_com(self, file_path: str) -> List[Dict[str, Any]]:
         """Load Food.com dataset (CSV format)."""
@@ -193,14 +224,38 @@ class RecipePreprocessor:
             raise ValueError(f"Could not read {file_path} with any encoding")
         
         recipes = []
+        file_path_lower = str(file_path).lower()
+        
+        # Determine default source based on filename
+        default_source = 'Food.com'
+        if 'allrecipes' in file_path_lower or 'all_recipes' in file_path_lower:
+            default_source = 'AllRecipes'
+        elif 'recipes_w_search_terms' in file_path_lower:
+            default_source = 'Food.com'
+        
         for idx, row in df.iterrows():
-            # Handle different column name variations
+            # Use explicit source from row if present, otherwise use filename-based default
+            source = row.get('source', default_source)
+            
+            # Final check: ensure source matches filename pattern
+            if 'allrecipes' in file_path_lower or 'all_recipes' in file_path_lower:
+                source = 'AllRecipes'
+            elif 'recipes_w_search_terms' in file_path_lower:
+                source = 'Food.com'
+            # If filename doesn't match any pattern, use default from row or 'Food.com'
+            elif source not in ['Food.com', 'AllRecipes']:
+                source = default_source
+            
+            # Get ingredients and instructions, parsing list strings if needed
+            ingredients_raw = row.get('ingredients', row.get('ingredient', ''))
+            instructions_raw = row.get('steps', row.get('instructions', row.get('process', row.get('directions', ''))))
+            
             recipe = {
                 'id': str(row.get('id', idx)),
                 'title': row.get('name', row.get('title', '')),
-                'ingredients': row.get('ingredients', row.get('ingredient', '')),
-                'instructions': row.get('steps', row.get('instructions', row.get('process', row.get('directions', '')))),
-                'source': 'Food.com'
+                'ingredients': self._parse_list_field(ingredients_raw),
+                'instructions': self._parse_list_field(instructions_raw),
+                'source': source
             }
             recipes.append(recipe)
         
@@ -217,8 +272,11 @@ class RecipePreprocessor:
         elif isinstance(data, dict) and 'recipes' in data:
             recipes = data['recipes']
         
-        # Add source
+        # Ensure source is set to Epicurious for all recipes
         for recipe in recipes:
+            if 'source' not in recipe or not recipe.get('source'):
+                recipe['source'] = 'Epicurious'
+            # Override any existing source to ensure it's Epicurious
             recipe['source'] = 'Epicurious'
         
         return recipes
@@ -234,23 +292,38 @@ class RecipePreprocessor:
                 dataset_type = 'recipe_nlg'
             elif 'allrecipes' in filename_lower or 'all_recipes' in filename_lower:
                 dataset_type = 'food_com'  # AllRecipes uses similar format
-            elif 'food.com' in filename_lower or 'food_com' in filename_lower:
+            elif 'food.com' in filename_lower or 'food_com' in filename_lower or 'recipes_w_search_terms' in filename_lower:
                 dataset_type = 'food_com'
             elif 'epicurious' in filename_lower:
                 dataset_type = 'epicurious'
             elif filename_lower.endswith('.csv'):
-                # Default to RecipeNLG for CSV files if we can't determine
-                dataset_type = 'recipe_nlg'
+                # Can't determine type - raise error instead of defaulting
+                raise ValueError(
+                    f"Cannot auto-detect dataset type for {input_path}. "
+                    f"Please specify dataset_type explicitly. "
+                    f"Expected filename patterns: *recipe*nlg*, *food.com*, *allrecipes*, *epicurious*"
+                )
             else:
-                dataset_type = 'recipe_nlg'  # Default
+                # Can't determine type - raise error instead of defaulting
+                raise ValueError(
+                    f"Cannot auto-detect dataset type for {input_path}. "
+                    f"Please specify dataset_type explicitly."
+                )
         
         # Load data
         if dataset_type == 'recipe_nlg':
             recipes = self.load_recipe_nlg(input_path)
+            # Ensure all recipes have RecipeNLG as source
+            for recipe in recipes:
+                recipe['source'] = 'RecipeNLG'
         elif dataset_type == 'food_com':
             recipes = self.load_food_com(input_path)
+            # Source is determined by filename in load_food_com, so we don't override
         elif dataset_type == 'epicurious':
             recipes = self.load_epicurious(input_path)
+            # Ensure all recipes have Epicurious as source
+            for recipe in recipes:
+                recipe['source'] = 'Epicurious'
         else:
             raise ValueError(f"Unknown dataset type: {dataset_type}")
         
@@ -303,7 +376,8 @@ def main():
     datasets = {
         'RecipeNLG': 'recipe_nlg',
         'Food.com': 'food_com',
-        'Epicurious': 'epicurious'
+        'Epicurious': 'epicurious',
+        'AllRecipes': 'food_com'  # AllRecipes uses similar format to Food.com
     }
     
     all_chunks = []
@@ -312,6 +386,21 @@ def main():
         dataset_files = list(data_dir.glob(f"*{dataset_name.lower()}*"))
         if not dataset_files:
             dataset_files = list(data_dir.glob(f"*{dataset_name}*"))
+        
+        # Special case: also check for allrecipes/all_recipes variations
+        if dataset_name == 'AllRecipes':
+            alt_files = list(data_dir.glob("*allrecipes*"))
+            alt_files.extend(list(data_dir.glob("*all_recipes*")))
+            if alt_files:
+                dataset_files = alt_files
+        
+        # Special case: also check for Food.com variations (recipes_w_search_terms, etc.)
+        if dataset_name == 'Food.com':
+            alt_files = list(data_dir.glob("*recipes_w_search_terms*"))
+            alt_files.extend(list(data_dir.glob("*food.com*")))
+            alt_files.extend(list(data_dir.glob("*food_com*")))
+            if alt_files:
+                dataset_files = alt_files
         
         for dataset_file in dataset_files:
             output_file = processed_dir / f"{dataset_name.lower()}_chunks.json"

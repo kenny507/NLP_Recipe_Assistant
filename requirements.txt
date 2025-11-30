@@ -16,6 +16,7 @@ python-dotenv>=1.0.0
 tqdm>=4.66.0
 pydantic>=2.0.0
 pyyaml>=6.0
+ijson>=3.2.0
 
 # Optional: For web interface
 streamlit>=1.28.0
