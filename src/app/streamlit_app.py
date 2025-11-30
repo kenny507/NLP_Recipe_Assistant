@@ -302,21 +302,39 @@ def main():
     /* Show header to keep sidebar toggle button visible */
     header {{visibility: visible !important;}}
     
+    /* Style the header bar background - warm brown/tan to match theme */
+    [data-testid="stHeader"],
+    header[data-testid="stHeader"],
+    .stHeader {{
+        background: linear-gradient(135deg, #8B6F47 0%, #A0826D 100%) !important;
+        border-bottom: 2px solid #6B5637 !important;
+        visibility: visible !important;
+        display: block !important;
+    }}
+    
     /* Style the sidebar toggle button - make it more visible - warm brown */
     button[kind="header"],
     button[data-testid="baseButton-header"],
     [data-testid="stHeader"] button {{
-        background-color: #8B6F47 !important;
+        background-color: rgba(255, 255, 255, 0.2) !important;
         color: white !important;
+        border: 1px solid rgba(255, 255, 255, 0.3) !important;
         border-radius: 8px !important;
         padding: 0.5rem !important;
         margin: 0.5rem !important;
+        transition: all 0.3s !important;
     }}
     
-    /* Ensure the sidebar toggle is visible */
-    [data-testid="stHeader"] {{
-        visibility: visible !important;
-        display: block !important;
+    [data-testid="stHeader"] button:hover {{
+        background-color: rgba(255, 255, 255, 0.3) !important;
+        border-color: rgba(255, 255, 255, 0.5) !important;
+    }}
+    
+    /* Style deploy button if present */
+    [data-testid="stHeader"] [data-testid="stDecoration"],
+    [data-testid="stHeader"] [data-testid="baseButton-header"] {{
+        background-color: rgba(255, 255, 255, 0.2) !important;
+        color: white !important;
     }}
     
     /* Streamlit native elements - match warm theme */
@@ -359,7 +377,7 @@ def main():
     # Header Section
     st.markdown("""
     <div class="main-header">
-        <h1>🍳 Personal Recipe Assistant</h1>
+        <h1>Personal Recipe Assistant</h1>
         <p>Powered by RAG • Your Cooking Companion</p>
     </div>
     """, unsafe_allow_html=True)
@@ -374,14 +392,14 @@ def main():
         st.markdown("---")
         
         retrieval_method = st.selectbox(
-            "🔍 **Retrieval Method**",
+            "**Retrieval Method**",
             ["hybrid", "bm25", "embedding"],
             index=0,
             help="Hybrid combines keyword and semantic search for best results"
         )
         
         top_k = st.slider(
-            "📊 **Recipes to Retrieve**",
+            "**Recipes to Retrieve**",
             min_value=1,
             max_value=10,
             value=config['retrieval']['top_k'],
@@ -389,7 +407,7 @@ def main():
         )
         
         st.markdown("---")
-        st.markdown("### 📚 How It Works")
+        st.markdown("### How It Works")
         st.markdown("""
         This assistant uses **RAG** to answer your cooking questions:
         
@@ -401,7 +419,7 @@ def main():
         """)
         
         st.markdown("---")
-        st.markdown("### 💡 Tips")
+        st.markdown("### Tips")
         st.info("💬 Be specific in your questions for better results")
         st.info("📖 Check sources to verify information")
     
@@ -432,14 +450,14 @@ def main():
     if pipeline_loaded:
         metric_col1, metric_col2 = st.columns(2)
         with metric_col1:
-            st.metric("📚 Recipes", "10,000+")
+            st.metric("Recipes", "10,000+")
         with metric_col2:
-            st.metric("🔍 Method", retrieval_method.upper())
+            st.metric("Method", retrieval_method.upper())
     
     st.markdown("---")
     
     # Example Queries Section - Better organized
-    st.markdown("### 💡 Try These Questions")
+    st.markdown("### Try These Questions")
     st.markdown("*Click on any question below to get started*")
     
     example_queries = [
@@ -493,7 +511,7 @@ def main():
     st.markdown("---")
     
     # Query Input Section
-    st.markdown("### 🔍 Ask Your Question")
+    st.markdown("### Ask Your Question")
     
     # Use a form to allow Enter key submission
     with st.form(key="search_form", clear_on_submit=False):
@@ -511,7 +529,7 @@ def main():
         search_col1, search_col2, search_col3 = st.columns([1, 2, 1])
         with search_col2:
             search_submitted = st.form_submit_button(
-                "🔍 Search Recipes", 
+                "Search Recipes", 
                 type="primary", 
                 use_container_width=True
             )
